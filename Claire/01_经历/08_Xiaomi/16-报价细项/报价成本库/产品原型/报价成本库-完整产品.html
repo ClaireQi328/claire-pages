@@ -311,6 +311,46 @@ border:1px solid #d3adf7;border-radius:6px;font-size:12px;color:rgba(0,0,0,.65);
 .idx-d{font-size:11px;color:rgba(0,0,0,.55);line-height:1.8}
 .idx-d b{color:#1677ff}
 .idx-arrow{display:flex;align-items:center;font-size:18px;color:rgba(0,0,0,.2);flex:none}
+
+/* ===== 成本深度拆解 ===== */
+.dimgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dimcard{border:1px solid #f0f0f0;border-radius:8px;padding:16px;background:#fff}
+.dimhead{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.dimicon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;
+justify-content:center;font-size:16px;flex:none}
+.dimn{font-size:14px;font-weight:600}
+.dimf{font-size:11px;color:rgba(0,0,0,.55);margin-top:2px;font-family:ui-monospace,monospace}
+.dimbench{font-size:11px;color:rgba(0,0,0,.45);margin-bottom:8px;padding:6px 8px;
+background:#fafafa;border-radius:4px}
+.dimbar{margin:8px 0}
+.dimbar-track{height:8px;background:#f0f0f0;border-radius:4px;position:relative}
+.dimbar-range{position:absolute;top:0;bottom:0;background:#e6f4ff;border-radius:4px}
+.dimbar-med{position:absolute;top:-3px;width:2px;height:14px;background:#1677ff;border-radius:1px}
+.dimbar-labels{display:flex;justify-content:space-between;font-size:10px;color:rgba(0,0,0,.35);margin-top:3px}
+.dimvars{font-size:11px;color:rgba(0,0,0,.55);margin:8px 0}
+.dimvars b{font-size:11px;color:rgba(0,0,0,.7)}
+.dimvar{display:flex;justify-content:space-between;padding:2px 0}
+.dvk{font-family:ui-monospace,monospace;font-size:10px;color:rgba(0,0,0,.45)}
+.dvv{font-size:10.5px;color:rgba(0,0,0,.65)}
+.dimchecks{margin-top:8px}
+.dimchecks b{font-size:11px;color:rgba(0,0,0,.7)}
+.dimchecks ol{margin:4px 0 0;padding-left:18px;font-size:11px;color:rgba(0,0,0,.55);line-height:1.8}
+
+.calcgrid{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+.calcinput{border:1px solid #f0f0f0;border-radius:8px;padding:16px;background:#fafafa}
+.calcinput h3{margin:0 0 12px;font-size:13px}
+.calcrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.calcrow label{font-size:11px;color:rgba(0,0,0,.55);width:110px;flex:none}
+.calcinp{width:100%;border:1px solid #d9d9d9;border-radius:4px;padding:4px 8px;font-size:12px;
+font-family:ui-monospace,monospace}
+.calcresult{border:1px solid #f0f0f0;border-radius:8px;padding:16px;min-height:300px}
+.calcresult h3{margin:0 0 12px;font-size:13px}
+.calcvso{margin-top:14px}
+.calcvs h4{font-size:12px;margin:0 0 8px}
+.calcvsrow{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:11.5px}
+.calcvsrow span:first-child{width:50px}
+.calcvsrow span:nth-child(2){width:50px;text-align:right;font-variant-numeric:tabular-nums}
+.calcvsrow span:nth-child(3){width:90px}
 </style>
 </head>
 <body>
@@ -324,6 +364,7 @@ border:1px solid #d3adf7;border-radius:6px;font-size:12px;color:rgba(0,0,0,.65);
     <button id="nav-category" onclick="go('category')">品类库</button>
     <button id="nav-supplier" onclick="go('supplier')">供应商</button>
     <button id="nav-indexation" onclick="go('indexation')">材料指数</button>
+    <button id="nav-costdeep" onclick="go('costdeep')">成本拆解</button>
     <button id="nav-data" onclick="go('data')">我的数据</button>
     <button id="nav-import" onclick="go('import')">导入</button>
   </div>
@@ -424,6 +465,15 @@ border:1px solid #d3adf7;border-radius:6px;font-size:12px;color:rgba(0,0,0,.65);
       <h2>材料指数化调价</h2>
       <div class="sub">材料费挂钩大宗商品指数，±5% 触发自动调价——降低人工谈判频率，保障利润稳定性</div>
       <div id="idx-body"></div>
+    </div>
+  </div>
+
+  <!-- 成本深度拆解 -->
+  <div class="view" id="v-costdeep">
+    <div class="card">
+      <h2>成本深度拆解</h2>
+      <div class="sub">五维拆解的计算公式、行业基准、检查项，以及 Should-Cost 计算器</div>
+      <div id="deep-body"></div>
     </div>
   </div>
 
@@ -813,6 +863,237 @@ function h_idxWrap(svg){
   return '<div style="margin-top:12px">'+svg+'</div>';
 }
 </script>
+<script>var BENCH = {"mat":{"med":77.1,"p25":69.8,"p75":82.3,"n":323},"mfg":{"med":14.9,"p25":9.7,"p75":21.7,"n":323},"adm":{"med":7.5,"p25":4.7,"p75":9.0,"n":323},"labor":{"med":7.4,"p25":3.8,"p75":10.7,"n":286},"equip":{"med":3.9,"p25":2.1,"p75":8.8,"n":288}};</script>
+<script>/* ===== 成本深度拆解：五维分析 + Should-Cost 计算 + 差异归因 ===== */
+var CD={vpps:null,part:null};
+
+function renderCostDeep(){
+  var h='';
+  h+='<div class="card"><h2>五维成本深度拆解</h2>'
+    +'<div class="sub">每维的计算公式、行业基准、关键检查项和我们数据的实际值</div>';
+  h+=fiveDimDeep();
+  h+='</div>';
+
+  h+='<div class="card"><h2>Should-Cost 计算器</h2>'
+    +'<div class="sub">输入基础参数，自动计算目标价并与供应商报价对比</div>';
+  h+=shouldCostCalc();
+  h+='</div>';
+
+  h+='<div class="card"><h2>差异归因矩阵</h2>'
+    +'<div class="sub">当供应商报价偏离 Should-Cost 时，定位到具体哪个成本项</div>';
+  h+=gapMatrix();
+  h+='</div>';
+
+  document.getElementById('deep-body').innerHTML=h;
+  // 初始化计算器
+  setTimeout(initCalc,100);
+}
+
+/* ===== 五维深度拆解 ===== */
+function fiveDimDeep(){
+  var dims=[
+    {
+      n:1,name:'直接材料',icon:'📦',color:'#1677ff',
+      formula:'单件材料成本 = 净重(kg) × (1 + 损耗率) × 材料单价(元/kg) - 回收值',
+      bench:BENCH.mat,
+      benchNote:'行业基准 56~58%（我们的数据：P25='+BENCH.mat.p25+'% / 中位='+BENCH.mat.med+'% / P75='+BENCH.mat.p75+'%）',
+      checks:[
+        '对照产品净重、排样版图、BOM 物料清单重新核算用料',
+        '损耗率是否高估（行业通常 3~8%，超过 15% 要追问）',
+        '材料单价是否对标当日市场行情（LME/上海有色）',
+        '回收值是否扣除（铝屑、铜屑、钢材边角料）'
+      ],
+      formulaVars:[['净重(kg)','产品图纸标注'],['损耗率(%)','排样版图计算'],['材料单价(元/kg)','市场指数'],['回收值','边角料回收单价 × 回收量']]
+    },
+    {
+      n:2,name:'直接人工',icon:'👷',color:'#faad14',
+      formula:'单件人工成本 = 工时(h) × 人工费率(元/h) / (OEE × 单拍产出)',
+      bench:BENCH.labor,
+      benchNote:'行业基准 22~25%（我们的数据：P25='+BENCH.labor.p25+'% / 中位='+BENCH.labor.med+'% / P75='+BENCH.labor.p75+'%）',
+      checks:[
+        '工时是否合理（对照 CT/单拍产出/OEE）',
+        '人工费率是否对标当地最低工资 + 社保（如苏州 ≈ 22元/h）',
+        '是否含间接人工（质检/物流/管理）',
+        'OEE 是否虚低（低 OEE 会放大人工成本）'
+      ],
+      formulaVars:[['工时(h)','MfgCostCapacity.ctCycleTime'],['人工费率(元/h)','MfgCostLabor.directLaborRate'],['OEE(%)','MfgCostCapacity.oeeDesign'],['单拍产出','MfgCostCapacity.outputPerCycle']]
+    },
+    {
+      n:3,name:'制造费用',icon:'⚙️',color:'#722ed1',
+      formula:'单件制造 = 电费 + 折旧 + 维修 + 能耗 + 耗材 + 场地',
+      bench:BENCH.mfg,
+      benchNote:'行业基准 10~12%（我们的数据：P25='+BENCH.mfg.p25+'% / 中位='+BENCH.mfg.med+'% / P75='+BENCH.mfg.p75+'%）',
+      checks:[
+        '电费 = 设备功率(kW) × 单件节拍(s) × 电价(元/kWh) / 3600',
+        '折旧 = 设备原值 / 折旧年限 / 年有效产能 × 占用工时比',
+        '年有效产能按单班还是双班？（单班 1920h，双班 3840h）',
+        '已折旧完毕的设备不应再计入'
+      ],
+      formulaVars:[['设备功率(kW)','MfgCostEquipment.equipmentModel'],['单件节拍(s)','MfgCostCapacity.ctCycleTime'],['电价(元/kWh)','当地工业电价'],['设备原值','MfgCostEquipment.equipmentOriginalValue'],['折旧年限','MfgCostEquipment.depreciationYears'],['年有效产能(h)','MfgCostCapacity.dailyLcr × 工作日']]
+    },
+    {
+      n:4,name:'期间费用 SGA',icon:'📋',color:'#13c2c2',
+      formula:'SGA = 销售费 + 管理费 + 研发费 + 财务费',
+      bench:BENCH.adm,
+      benchNote:'行业基准 5~6%（我们的数据：P25='+BENCH.adm.p25+'% / 中位='+BENCH.adm.med+'% / P75='+BENCH.adm.p75+'%）',
+      checks:[
+        '管理费是否含利润？（部分供应商把利润放进管理费）',
+        '研发费是否只分摊到本产品？',
+        '财务费是否按实际贷款利率？',
+        '行业通常 5~6%，超过 10% 要追问明细'
+      ],
+      formulaVars:[['销售费','销售团队分摊'],['管理费','管理费用分摊'],['研发费','研发投入分摊'],['财务费','贷款利息分摊']]
+    },
+    {
+      n:5,name:'合理利润',icon:'💰',color:'#52c41a',
+      formula:'利润 = 行业风险溢价 + 资金占用成本 + 合理回报',
+      bench:{med:10,p25:8,p75:12},
+      benchNote:'行业基准 10~12%（合理利润率区间）',
+      checks:[
+        '行业通常 10~12% 的合理利润区间',
+        '低于 5%：可能后续涨价或降低质量',
+        '高于 15%：存在议价空间',
+        '考虑付款账期、订单稳定性、合作年限'
+      ],
+      formulaVars:[['行业风险溢价','行业平均 3~5%'],['资金占用成本','账期 × 资金成本率'],['合理回报','净资产收益率 8~12%']]
+    }
+  ];
+
+  var h='<div class="dimgrid">';
+  dims.forEach(function(d){
+    var range='';
+    if(d.bench.p25>0){
+      range='<div class="dimbar">'
+        +'<div class="dimbar-track">'
+        +'<div class="dimbar-range" style="left:'+d.bench.p25+'%;width:'+(d.bench.p75-d.bench.p25)+'%"></div>'
+        +'<div class="dimbar-med" style="left:'+d.bench.med+'%"></div>'
+        +'</div>'
+        +'<div class="dimbar-labels"><span>'+d.bench.p25+'%</span><span>中位 '+d.bench.med+'%</span><span>'+d.bench.p75+'%</span></div>'
+        +'</div>';
+    }
+    h+='<div class="dimcard" style="border-left:3px solid '+d.color+'">';
+    h+='<div class="dimhead"><span class="dimicon" style="background:'+d.color+'22;color:'+d.color+'">'+d.icon+'</span>'
+      +'<div><div class="dimn">'+d.n+'. '+esc(d.name)+'</div>'
+      +'<div class="dimf">'+esc(d.formula)+'</div></div></div>';
+    h+='<div class="dimbench">'+esc(d.benchNote)+'</div>';
+    if(range) h+=range;
+    h+='<div class="dimvars"><b>关键参数：</b><br>';
+    d.formulaVars.forEach(function(v){
+      h+='<div class="dimvar"><span class="dvk">'+esc(v[0])+'</span><span class="dvv">'+esc(v[1])+'</span></div>';
+    });
+    h+='</div>';
+    h+='<div class="dimchecks"><b>检查项：</b><ol>';
+    d.checks.forEach(function(c){h+='<li>'+esc(c)+'</li>';});
+    h+='</ol></div>';
+    h+='</div>';
+  });
+  h+='</div>';
+  return h;
+}
+
+/* ===== Should-Cost 计算器 ===== */
+function shouldCostCalc(){
+  var h='<div class="calcgrid">';
+  // 左侧输入
+  h+='<div class="calcinput"><h3>基础参数</h3>';
+  var params=[
+    ['matPrice','材料单价(元/kg)',36.5,'number'],
+    ['netWeight','净重(kg)',0.85,'number'],
+    ['lossRate','损耗率(%)',5,'number'],
+    ['laborRate','人工费率(元/h)',32,'number'],
+    ['cycleTime','单件节拍(s)',45,'number'],
+    ['oee','OEE(%)',85,'number'],
+    ['equipCost','设备折旧(元/件)',2.1,'number'],
+    ['overhead','制造费用率(%)',10,'number'],
+    ['sgaRate','管理费率(%)',5,'number'],
+    ['profitRate','利润率(%)',10,'number']
+  ];
+  params.forEach(function(p){
+    h+='<div class="calcrow"><label>'+esc(p[1])+'</label>'
+      +'<input type="number" id="calc-'+p[0]+'" value="'+p[2]+'" step="0.1" class="calcinp"></div>';
+  });
+  h+='<button class="btn primary" onclick="runCalc()" style="margin-top:12px;width:100%">计算 Should-Cost</button>';
+  h+='</div>';
+  // 右侧结果
+  h+='<div class="calcresult"><h3>计算结果</h3><div id="calcOut">'
+    +'<div class="empty">填写参数后点「计算 Should-Cost」</div></div></div>';
+  h+='</div>';
+  return h;
+}
+
+function runCalc(){
+  function gv(id){return parseFloat(document.getElementById('calc-'+id).value)||0;}
+  var matPrice=gv('matPrice'),netWeight=gv('netWeight'),lossRate=gv('lossRate');
+  var laborRate=gv('laborRate'),cycleTime=gv('cycleTime'),oee=gv('oee');
+  var equipCost=gv('equipCost'),overhead=gv('overhead');
+  var sgaRate=gv('sgaRate'),profitRate=gv('profitRate');
+
+  var matCost=netWeight*(1+lossRate/100)*matPrice;
+  var laborCost=(cycleTime/3600)*laborRate/(oee/100);
+  var mfgCost=laborCost*overhead/100+equipCost;
+  var subtotal=matCost+laborCost+mfgCost;
+  var sga=subtotal*sgaRate/100;
+  var profit=subtotal*profitRate/100;
+  var total=subtotal+sga+profit;
+
+  var h='';
+  h+='<table><thead><tr><th>成本项</th><th class="n">金额(元)</th><th class="n">占比</th></tr></thead><tbody>';
+  [['直接材料',matCost,'#1677ff'],['直接人工',laborCost,'#faad14'],['制造费用',mfgCost,'#722ed1'],
+   ['期间费用 SGA',sga,'#13c2c2'],['合理利润',profit,'#52c41a']].forEach(function(x){
+    h+='<tr><td style="border-left:3px solid '+x[2]+'">'+esc(x[0])+'</td>'
+      +'<td class="n">'+fc(x[1],2)+'</td><td class="n">'+fc(x[1]/total*100,1)+'%</td></tr>';
+  });
+  h+='<tr style="background:#f6ffed"><td class="b">Should-Cost 目标价</td>'
+    +'<td class="n b" style="font-size:16px;color:#389e0d">¥'+fc(total,2)+'</td>'
+    +'<td class="n b">100%</td></tr>';
+  h+='</tbody></table>';
+
+  // 对比基准
+  var matPct=matCost/total*100;
+  h+='<div class="calcvs"><h4>vs 行业基准</h4>';
+  [['材料',matPct,BENCH.mat],['人工',laborCost/total*100,BENCH.labor],
+   ['制造',mfgCost/total*100,BENCH.mfg],['管理',sga/total*100,BENCH.adm]].forEach(function(x){
+    var dev=x[1]-x[2].med;
+    var cls=Math.abs(dev)>10?'red':(Math.abs(dev)>5?'orange':'green');
+    h+='<div class="calcvsrow"><span>'+esc(x[0])+'</span>'
+      +'<span>'+fc(x[1],1)+'%</span>'
+      +'<span style="color:rgba(0,0,0,.35)">基准 '+x[2].med+'%</span>'
+      +'<span class="tag '+cls+'">'+(dev>0?'+':'')+fc(dev,1)+'pp</span></div>';
+  });
+  h+='</div>';
+
+  document.getElementById('calcOut').innerHTML=h;
+}
+window.runCalc=runCalc;
+
+function initCalc(){}
+
+/* ===== 差异归因矩阵 ===== */
+function gapMatrix(){
+  var items=[
+    {dim:'直接材料',mat:true,checks:['净重对照图纸','损耗率 ≤8%','材料单价对标市场','回收值已扣除'],
+     redFlag:'占比 >85% 或 低于基准 10pp 以上',redAction:'索取材料牌号/净重/单价明细'},
+    {dim:'直接人工',mat:false,checks:['工时 vs CT/OEE 合理','费率对标当地工资','含间接人工'],
+     redFlag:'占比 >25% 或 低于基准 10pp 以上',redAction:'索取工时明细与人员配置'},
+    {dim:'制造费用',mat:false,checks:['电费按公式算','折旧按双班产能','已折旧设备不计'],
+     redFlag:'折旧分摊超基准 40%',redAction:'索取设备清单/原值/折旧政策'},
+    {dim:'期间费用 SGA',mat:false,checks:['不含利润','研发只分摊本产品','财务费合理'],
+     redFlag:'占比 >10%',redAction:'索取管理费明细'},
+    {dim:'合理利润',mat:false,checks:['行业 10~12%','考虑账期/订单量/合作年限'],
+     redFlag:'<5% 或 >15%',redAction:'了解供应商经营状况'}
+  ];
+  var h='<table><thead><tr><th>成本维度</th><th>关键检查项</th><th>红旗指标</th><th>发现异常时动作</th></tr></thead><tbody>';
+  items.forEach(function(x){
+    h+='<tr><td class="b" style="border-left:3px solid '+(x.mat?'#1677ff':'#d9d9d9')+'">'+esc(x.dim)+'</td>'
+      +'<td><ul style="margin:0;padding-left:16px;font-size:11.5px;line-height:1.7">'
+      +x.checks.map(function(c){return '<li>'+esc(c)+'</li>';}).join('')+'</ul></td>'
+      +'<td style="font-size:11.5px;color:#cf1322">'+esc(x.redFlag)+'</td>'
+      +'<td style="font-size:11.5px">'+esc(x.redAction)+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  return h;
+}
+</script>
 <script>/* ============ 报价成本库 · 完整产品原型 ============ */
 var ST={
   view:'overview',
@@ -862,7 +1143,7 @@ function dataStats(){
 /* ============ 导航 ============ */
 function go(v){
   ST.view=v;
-  ['flow','overview','compare','category','supplier','indexation','data','import'].forEach(function(k){
+  ['flow','overview','compare','category','supplier','indexation','costdeep','data','import'].forEach(function(k){
     var el=document.getElementById('v-'+k);
     if(el)el.classList.toggle('on',k===v);
     var nb=document.getElementById('nav-'+k);
@@ -877,6 +1158,7 @@ function render(){
   if(ST.view==='flow')renderFlow();
   if(ST.view==='overview')renderOverview();
   if(ST.view==='indexation')renderIndexation();
+  if(ST.view==='costdeep')renderCostDeep();
   if(ST.view==='compare')renderCompare();
   if(ST.view==='category')renderCategory();
   if(ST.view==='supplier')renderSupplier();
